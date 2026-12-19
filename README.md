@@ -1,109 +1,64 @@
-# Ragi Disease Detection System
+# Ragi Disease Detection
 
-AI-powered finger millet disease diagnosis with a FastAPI inference backend and a modern Next.js frontend.
+AI-powered diagnosis of finger millet (ragi) leaf diseases from a photo, with treatment advice in **English and Kannada**. Built on research that won an **IEEE Best Paper Award**.
 
-## Folder Structure
+**Live demo:** https://ragi-plant-disease-detection-ai.vercel.app
 
-```text
-.
-├── backend/
-│   ├── app/
-│   │   ├── api/
-│   │   ├── core/
-│   │   ├── model/
-│   │   ├── schemas/
-│   │   ├── services/
-│   │   └── utils/
-│   ├── .env
-│   ├── main.py
-│   └── requirements.txt
-├── frontend/
-│   ├── app/
-│   ├── components/
-│   ├── lib/
-│   ├── .env.local.example
-│   └── package.json
-├── my_model/
-├── class_indices.json
-├── docker-compose.yml
-├── Dockerfile
-└── main.py
+## What it does
+
+1. A farmer uploads a photo of a ragi leaf.
+2. A fine-tuned DenseNet model, converted to TensorFlow Lite for fast CPU inference, classifies it into one of six classes: **downy mildew, mottle, seedling disease, smut, wilt or healthy**.
+3. An LLM (via Groq) turns the prediction into a short advisory in English and Kannada, with a safe fallback if the LLM is unavailable.
+
+## Architecture
+
+```
+Next.js frontend  ->  FastAPI backend  ->  TFLite DenseNet classifier
+FastAPI backend   ->  Groq LLM advisory (English + Kannada)
 ```
 
-## Backend Setup
+- **Model:** DenseNet fine-tuned with transfer learning, exported to TFLite (see `DenseNet_Ragi_.ipynb` and `convert_to_tflite.py`)
+- **Backend:** FastAPI with typed Pydantic schemas, startup validation of model assets, thread-safe model loading, structured logging and a `/health` endpoint
+- **Frontend:** Next.js 15, TypeScript and Tailwind CSS, with a prediction panel and a live backend health indicator
+- **Deployment:** Dockerfiles for both services and a Docker Compose setup
 
-```powershell
+## API
+
+| Method | Endpoint | Description |
+|---|---|---|
+| GET | `/health` | Service status and whether the model is loaded |
+| POST | `/predict` | Upload a leaf image (multipart `file`), get the disease, confidence and advisory |
+
+## Run locally
+
+With Docker:
+
+```
+docker compose up --build
+```
+
+Or run each service:
+
+```
 cd backend
 pip install -r requirements.txt
-uvicorn main:app --reload --host 0.0.0.0 --port 8000
+uvicorn main:app --reload --port 8000
 ```
 
-If `uvicorn` is not on PATH, use:
-
-```powershell
-python -m uvicorn main:app --reload --host 0.0.0.0 --port 8000
 ```
-
-Health check:
-
-```powershell
-Invoke-RestMethod http://127.0.0.1:8000/health
-```
-
-Prediction endpoint:
-
-```text
-POST /predict
-Content-Type: multipart/form-data
-file=<image>
-```
-
-## Frontend Setup
-
-```powershell
 cd frontend
-Copy-Item .env.local.example .env.local
 npm install
 npm run dev
 ```
 
-Open `http://localhost:3000`.
+Backend runs on http://127.0.0.1:8000, frontend on http://localhost:3000.
 
-## Environment Variables
+## Configuration
 
-Backend:
+Backend: `RAGI_MODEL_DIR`, `RAGI_CLASS_INDICES_PATH`, `RAGI_CORS_ORIGINS`, `RAGI_GROQ_API_KEY`
 
-```text
-RAGI_MODEL_DIR=../my_model
-RAGI_CLASS_INDICES_PATH=../class_indices.json
-RAGI_CORS_ORIGINS=["http://localhost:3000","http://127.0.0.1:3000"]
-```
+Frontend: `NEXT_PUBLIC_API_URL`
 
-Frontend:
+## Tech stack
 
-```text
-NEXT_PUBLIC_API_URL=http://127.0.0.1:8000
-```
-
-## Docker Compose
-
-```powershell
-docker compose up --build
-```
-
-Windows helper scripts:
-
-```powershell
-.\start_dev.bat
-```
-
-Services:
-
-- Backend: `http://127.0.0.1:8000`
-- Frontend: `http://localhost:3000`
-
-## Notes
-
-- The old Streamlit UI was removed.
-- The root `main.py` remains as a compatibility shim for `uvicorn main:app`.
-- The backend validates model assets during startup and exposes `GET /health`.
+TensorFlow / TFLite · DenseNet · FastAPI · Pydantic · Groq · Next.js · TypeScript · Tailwind CSS · Docker
